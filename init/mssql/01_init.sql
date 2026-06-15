@@ -1,0 +1,73 @@
+-- ============================================================
+-- Transaction Isolation Demo — SQL Server Schema
+-- ============================================================
+
+-- Create the database
+IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = 'isolation_demo')
+    CREATE DATABASE isolation_demo;
+GO
+
+USE isolation_demo;
+GO
+
+-- Enable Read Committed Snapshot Isolation on the database
+-- (used in the RCSI demo scenario)
+-- ALTER DATABASE isolation_demo SET READ_COMMITTED_SNAPSHOT ON;
+-- Note: uncomment for RCSI demo; requires no active connections.
+
+CREATE TABLE accounts (
+    id         INT IDENTITY(1,1) PRIMARY KEY,
+    owner      NVARCHAR(100) NOT NULL,
+    balance    DECIMAL(12, 2) NOT NULL CHECK (balance >= 0),
+    updated_at DATETIME2 DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE products (
+    id             INT IDENTITY(1,1) PRIMARY KEY,
+    name           NVARCHAR(200) NOT NULL,
+    price          DECIMAL(12, 2) NOT NULL,
+    stock_quantity INT NOT NULL DEFAULT 0
+);
+
+CREATE TABLE orders (
+    id          INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id INT NOT NULL,
+    product_id  INT NOT NULL REFERENCES products(id),
+    quantity    INT NOT NULL,
+    unit_price  DECIMAL(12, 2) NOT NULL,
+    status      NVARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at  DATETIME2 DEFAULT SYSDATETIME()
+);
+
+CREATE TABLE on_call (
+    id          INT IDENTITY(1,1) PRIMARY KEY,
+    doctor_name NVARCHAR(100) NOT NULL,
+    shift_date  DATE NOT NULL,
+    is_active   BIT DEFAULT 1
+);
+GO
+
+-- ============================================================
+-- Seed Data
+-- ============================================================
+
+INSERT INTO accounts (owner, balance) VALUES
+    ('Alice',   10000.00),
+    ('Bob',      5000.00),
+    ('Carol',    7500.00);
+
+INSERT INTO products (name, price, stock_quantity) VALUES
+    ('Laptop Pro',     1299.99, 50),
+    ('Wireless Mouse',   34.99, 200),
+    ('Mechanical KB',    89.99, 150),
+    ('USB-C Hub',        49.99, 300);
+
+INSERT INTO orders (customer_id, product_id, quantity, unit_price, status) VALUES
+    (1, 1, 1, 1299.99, 'completed'),
+    (2, 2, 2,   34.99, 'completed'),
+    (3, 3, 1,   89.99, 'pending');
+
+INSERT INTO on_call (doctor_name, shift_date, is_active) VALUES
+    ('Dr. Smith', CAST(GETDATE() AS DATE), 1),
+    ('Dr. Jones', CAST(GETDATE() AS DATE), 1);
+GO
