@@ -16,34 +16,34 @@ GO
 -- Note: uncomment for RCSI demo; requires no active connections.
 
 CREATE TABLE accounts (
-    id         INT IDENTITY(1,1) PRIMARY KEY,
+    id         INT IDENTITY(1,1) CONSTRAINT PK_accounts PRIMARY KEY,
     owner      NVARCHAR(100) NOT NULL,
-    balance    DECIMAL(12, 2) NOT NULL CHECK (balance >= 0),
-    updated_at DATETIME2 DEFAULT SYSDATETIME()
+    balance    DECIMAL(12, 2) NOT NULL CONSTRAINT CK_accounts_balance CHECK (balance >= 0),
+    updated_at DATETIME2 CONSTRAINT DF_accounts_updated_at DEFAULT SYSDATETIME()
 );
 
 CREATE TABLE products (
-    id             INT IDENTITY(1,1) PRIMARY KEY,
+    id             INT IDENTITY(1,1) CONSTRAINT PK_products PRIMARY KEY,
     name           NVARCHAR(200) NOT NULL,
     price          DECIMAL(12, 2) NOT NULL,
-    stock_quantity INT NOT NULL DEFAULT 0
+    stock_quantity INT NOT NULL CONSTRAINT DF_products_stock_quantity DEFAULT 0
 );
 
 CREATE TABLE orders (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
+    id          INT IDENTITY(1,1) CONSTRAINT PK_orders PRIMARY KEY,
     customer_id INT NOT NULL,
-    product_id  INT NOT NULL REFERENCES products(id),
+    product_id  INT NOT NULL CONSTRAINT FK_orders_products REFERENCES products(id),
     quantity    INT NOT NULL,
     unit_price  DECIMAL(12, 2) NOT NULL,
-    status      NVARCHAR(20) NOT NULL DEFAULT 'pending',
-    created_at  DATETIME2 DEFAULT SYSDATETIME()
+    status      NVARCHAR(20) NOT NULL CONSTRAINT DF_orders_status DEFAULT 'pending',
+    created_at  DATETIME2 CONSTRAINT DF_orders_created_at DEFAULT SYSDATETIME()
 );
 
 CREATE TABLE on_call (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
+    id          INT IDENTITY(1,1) CONSTRAINT PK_on_call PRIMARY KEY,
     doctor_name NVARCHAR(100) NOT NULL,
     shift_date  DATE NOT NULL,
-    is_active   BIT DEFAULT 1
+    is_active   BIT CONSTRAINT DF_on_call_is_active DEFAULT 1
 );
 GO
 
