@@ -3,16 +3,16 @@ services:
     image: postgres:16
     container_name: isolation_pg
     environment:
-      POSTGRES_DB: isolation_demo
-      POSTGRES_USER: demo
-      POSTGRES_PASSWORD: demo123
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - ./init/postgres:/docker-entrypoint-initdb.d
-      - pg_data:/var/lib/postgresql/data
+      - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U demo -d isolation_demo"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,20 +22,23 @@ services:
     container_name: isolation_mssql
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "Demo@123456"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
       MSSQL_PID: "Express"
     ports:
-      - "1433:1433"
+      - "${MSSQL_PORT:-1433}:1433"
     volumes:
-      - mssql_data:/var/opt/mssql
+      - ./data/mssql/data:/var/opt/mssql/data
+      - ./data/mssql/log:/var/opt/mssql/log
+      - ./data/mssql/secrets:/var/opt/mssql/secrets
     healthcheck:
       test: >
-        /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa
-        -P "Demo@123456" -C -Q "SELECT 1" || exit 1
+        /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "${MSSQL_SA_PASSWORD}" -C
+        -Q "IF (SELECT state_desc FROM sys.databases WHERE name='model') = 'ONLINE' SELECT 1 ELSE RAISERROR('model not ready',16,1)"
+        || exit 1
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s
+      retries: 15
+      start_period: 20s
 
   mssql-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -46,14 +49,36 @@ services:
     volumes:
       - ./init/mssql:/init
     environment:
-      MSSQL_SA_PASSWORD: "Demo@123456"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
     command: >
       bash -c "
-        echo 'Running MSSQL init script...' &&
-        /opt/mssql-tools18/bin/sqlcmd
-          -S mssql -U sa -P \"$$MSSQL_SA_PASSWORD\" -C
-          -i /init/01_init.sql &&
-        echo 'MSSQL initialized successfully.'
+        for i in 1 2 3 4 5; do
+          echo \"Attempt $$i: running MSSQL init script...\";
+          /opt/mssql-tools18/bin/sqlcmd -S mssql -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -i /init/01_init.sql;
+          if [ $$? -eq 0 ]; then
+            echo 'MSSQL initialized successfully.';
+            exit 0;
+          fi;
+          echo \"Failed, retrying in 10s...\";
+          sleep 10;
+        done;
+        echo 'All init attempts failed.';
+        exit 1
+      "
+    restart: "no"
+
+  cloudbeaver-init:
+    image: alpine
+    container_name: isolation_cb_init
+    volumes:
+      - ./scenarios:/scenarios:ro
+      - ./data/cloudbeaver:/workspace
+    command: >
+      sh -c "
+        mkdir -p /workspace/GlobalConfiguration/Scripts/postgres /workspace/GlobalConfiguration/Scripts/mssql &&
+        cp /scenarios/postgres/*.sql /workspace/GlobalConfiguration/Scripts/postgres/ &&
+        cp /scenarios/mssql/*.sql /workspace/GlobalConfiguration/Scripts/mssql/ &&
+        echo 'CloudBeaver scripts initialized.'
       "
     restart: "no"
 
@@ -61,14 +86,12 @@ services:
     image: dbeaver/cloudbeaver:latest
     container_name: isolation_cloudbeaver
     ports:
-      - "8978:8978"
+      - "${CB_PORT:-8978}:8978"
     volumes:
-      - cb_workspace:/opt/cloudbeaver/workspace
+      - ./data/cloudbeaver:/opt/cloudbeaver/workspace
     depends_on:
+      cloudbeaver-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
 
-volumes:
-  pg_data:
-  mssql_data:
-  cb_workspace:

@@ -1,0 +1,5 @@
+# Environment — contains real credentials, never commit
+.env
+
+# Data folders — bind-mount targets generated at runtime, never commit
+data/
