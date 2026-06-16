@@ -80,13 +80,24 @@ Open **http://localhost:8978** in your browser. On first launch CloudBeaver show
 
 ## Running Scenario Scripts
 
-The scenario SQL files live in `scenarios/` on your local machine. Open them directly in CloudBeaver:
+Each scenario is a **folder** containing two scripts that run as two genuinely concurrent sessions:
 
-1. In the SQL editor toolbar, click **Open SQL Script** (folder icon)
-2. Navigate to your local `scenarios/postgres/` or `scenarios/mssql/` folder
-3. Open the file — it loads into the editor ready to run
+- `session_a.sql` — the **observer** (the "master" session, where you watch the anomaly's effect or its absence)
+- `session_b.sql` — the **creator** (the concurrent transaction that interferes, and which restores the original data at the end — scenarios are self-resetting)
 
-Each script is annotated with `=== SESSION A ===` / `=== SESSION B ===` blocks. Paste each block into a separate CloudBeaver query tab and follow the numbered steps to observe the anomaly live.
+Folders ending in `_demo` show the anomaly happening; the matching `_fix` folder shows a higher isolation level (or locking clause) preventing it.
+
+**To run a scenario:**
+
+1. Open `session_a.sql` in one CloudBeaver SQL tab (it loads from `scenarios/postgres/<folder>/` or `scenarios/mssql/<folder>/`).
+2. Open `session_b.sql` from the same folder in a **second** tab.
+3. Run **all** of `session_a.sql` first (Execute Script), then immediately run all of `session_b.sql` in the other tab.
+
+The `WAITFOR DELAY` (SQL Server) / `pg_sleep()` (PostgreSQL) calls interleave the two sessions on a timer, so you don't have to click with split-second precision — you have a few seconds to switch tabs. A run takes about 5–8 seconds.
+
+> **Why two files?** Two separate files mean two separate connections, which is the only way to get real concurrency. Running both blocks in a single tab would nest them into one transaction — which silently breaks every demo.
+
+> **SQL Server RCSI demo** (`mssql/05_rcsi_demo`) toggles a database-level setting that drops other connections, so it has extra steps: run `00_enable_rcsi.sql` alone first, then `session_a.sql` / `session_b.sql`, then `99_disable_rcsi.sql` when done (so the other scenarios keep their default lock-based behavior). See `scenarios/README.md`.
 
 ---
 
@@ -107,25 +118,28 @@ Seed data: Alice (10,000), Bob (5,000), Carol (7,500) in accounts; four products
 
 ## Scenarios
 
+Each row is a folder holding `session_a.sql` + `session_b.sql`.
+
 ### PostgreSQL
 
-| File | Anomaly demonstrated |
+| Folder | What it shows |
 |---|---|
-| `scenarios/postgres/01_dirty_read.sql` | Dirty read — PG prevents it even at READ UNCOMMITTED |
-| `scenarios/postgres/02_nonrepeatable_read.sql` | Non-repeatable read at READ COMMITTED vs REPEATABLE READ |
-| `scenarios/postgres/03_phantom_read.sql` | Phantom read — PG REPEATABLE READ prevents it (exceeds SQL standard) |
-| `scenarios/postgres/04_lost_update.sql` | Lost update + fix with `FOR UPDATE` |
-| `scenarios/postgres/05_write_skew.sql` | Write skew at REPEATABLE READ + fix with SERIALIZABLE (SSI) |
+| `postgres/01_dirty_read_demo/` | PostgreSQL refuses dirty reads even at READ UNCOMMITTED — observer reads only committed data |
+| `postgres/02_nonrepeatable_read_demo/` · `_fix/` | A value changes between two reads (READ COMMITTED) → prevented at REPEATABLE READ |
+| `postgres/03_phantom_read_demo/` · `_fix/` | A new row appears in a re-run query (READ COMMITTED) → prevented at REPEATABLE READ (PG exceeds the standard) |
+| `postgres/04_lost_update_demo/` · `_fix/` | One update silently overwrites another → prevented with `SELECT … FOR UPDATE` |
+| `postgres/05_write_skew_demo/` · `_fix/` | Two non-conflicting writes break an invariant (REPEATABLE READ) → SERIALIZABLE/SSI aborts one |
 
 ### MS SQL Server
 
-| File | Anomaly demonstrated |
+| Folder | What it shows |
 |---|---|
-| `scenarios/mssql/01_dirty_read.sql` | Dirty read with READ UNCOMMITTED and `WITH (NOLOCK)` |
-| `scenarios/mssql/02_nonrepeatable_read.sql` | Non-repeatable read at READ COMMITTED vs REPEATABLE READ |
-| `scenarios/mssql/03_phantom_read.sql` | Phantom read — allowed at REPEATABLE READ, blocked at SERIALIZABLE |
-| `scenarios/mssql/04_snapshot_isolation.sql` | SNAPSHOT isolation + update conflict detection |
-| `scenarios/mssql/05_rcsi_demo.sql` | Read Committed Snapshot Isolation (RCSI) — readers never block writers |
+| `mssql/01_dirty_read_demo/` · `_fix/` | `WITH (NOLOCK)` reads an uncommitted value → default READ COMMITTED blocks instead |
+| `mssql/02_nonrepeatable_read_demo/` · `_fix/` | A value changes between two reads (READ COMMITTED) → prevented at REPEATABLE READ |
+| `mssql/03_phantom_read_demo/` · `_fix/` | A new row appears at REPEATABLE READ → blocked by range locks at SERIALIZABLE |
+| `mssql/04_snapshot_isolation_demo/` | SNAPSHOT gives a consistent transaction-start view; writers don't block readers |
+| `mssql/04_snapshot_update_conflict/` | Two SNAPSHOT writers on one row → the second aborts (Msg 3960) |
+| `mssql/05_rcsi_demo/` | RCSI: a reader is served the last committed version and never blocks on a writer |
 
 ---
 
@@ -150,5 +164,5 @@ Data is stored in `./data/` as bind mounts, not Docker named volumes, so `docker
 
 - SQL Server uses `Demo@123456` as the SA password — meets the complexity requirement for the image.
 - The `mssql-init` container runs once and exits (`restart: no`). If it fails, check `docker compose logs mssql-init`. To re-run: `docker compose up mssql-init`.
-- RCSI and Snapshot Isolation require one-time `ALTER DATABASE` commands included in the respective scenario scripts.
+- Snapshot Isolation's one-time `ALTER DATABASE … ALLOW_SNAPSHOT_ISOLATION ON` is included inline in its scenario (safe to re-run). RCSI's toggle drops connections, so it lives in separate `00_enable_rcsi.sql` / `99_disable_rcsi.sql` files — run them around the demo and turn RCSI back off afterward.
 - Tested on Docker Desktop for Windows and macOS. On Apple Silicon add `platform: linux/amd64` to the `mssql` and `mssql-init` services if the image fails to pull.

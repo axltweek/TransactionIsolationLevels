@@ -75,10 +75,10 @@ services:
       - ./data/cloudbeaver:/workspace
     command: >
       sh -c "
-        mkdir -p /workspace/GlobalConfiguration/Scripts/postgres /workspace/GlobalConfiguration/Scripts/mssql &&
-        cp /scenarios/postgres/*.sql /workspace/GlobalConfiguration/Scripts/postgres/ &&
-        cp /scenarios/mssql/*.sql /workspace/GlobalConfiguration/Scripts/mssql/ &&
-        echo 'CloudBeaver scripts initialized.'
+        mkdir -p /workspace/GlobalConfiguration/Scripts &&
+        rm -rf /workspace/GlobalConfiguration/Scripts/postgres /workspace/GlobalConfiguration/Scripts/mssql &&
+        cp -r /scenarios/postgres /scenarios/mssql /workspace/GlobalConfiguration/Scripts/ &&
+        echo 'CloudBeaver scripts initialized (folder structure preserved).'
       "
     restart: "no"
 
