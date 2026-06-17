@@ -14,19 +14,20 @@ folder shows a higher isolation level (or locking clause) preventing it.
 
 ## How to run a scenario
 
-1. Open `session_a.sql` in one CloudBeaver SQL tab (connection: the matching
-   PostgreSQL or `isolation_demo` SQL Server connection).
-2. Open `session_b.sql` from the same folder in a **second** tab.
+1. Open `session_a.sql` and set its tab to the **"… — Session A"** connection.
+2. Open `session_b.sql` and set its tab to the **"… — Session B"** connection.
 3. Run **all** of `session_a.sql` first (Execute Script), then immediately run
-   all of `session_b.sql` in the other tab.
+   all of `session_b.sql` in its tab.
 
 The `WAITFOR DELAY` (SQL Server) / `pg_sleep()` (PostgreSQL) calls interleave
 the two sessions on a timer, so you don't have to click with precise timing.
 A run takes about 5-8 seconds.
 
-> Two separate files = two separate connections = real concurrency. Running
-> both blocks in a single tab would nest them into one transaction, which is
-> why each session is its own file.
+> **The two scripts MUST run on two different connections (Session A vs
+> Session B).** CloudBeaver shares one database session across all SQL tabs of
+> the *same* connection, so two tabs on one connection run serially, not
+> concurrently — and every demo silently fails (you just see the committed
+> value). The separate A/B connections give you two real, independent sessions.
 
 ## Note on the SQL Server RCSI demo
 

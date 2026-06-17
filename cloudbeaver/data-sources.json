@@ -1,10 +1,10 @@
 {
 	"folders": {},
 	"connections": {
-		"isolation-postgres": {
+		"isolation-postgres-a": {
 			"provider": "postgresql",
 			"driver": "postgres-jdbc",
-			"name": "PostgreSQL (isolation_demo)",
+			"name": "PostgreSQL — Session A (isolation_demo)",
 			"save-password": false,
 			"show-system-objects": true,
 			"configuration": {
@@ -15,23 +15,32 @@
 				"configurationType": "MANUAL",
 				"type": "dev",
 				"closeIdleConnection": true,
-				"provider-properties": {
-					"@dbeaver-show-non-default-db@": "true",
-					"@dbeaver-show-template-db@": "true",
-					"@dbeaver-show-unavailable-db@": "true",
-					"@dbeaver-read-all-data-types-db@": "true",
-					"read-keys-with-columns": "true"
-				},
 				"auth-model": "native",
-				"bootstrap": {
-					"autocommit": true
-				}
+				"bootstrap": { "autocommit": true }
 			}
 		},
-		"isolation-mssql": {
+		"isolation-postgres-b": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "PostgreSQL — Session B (isolation_demo)",
+			"save-password": false,
+			"show-system-objects": true,
+			"configuration": {
+				"host": "postgres",
+				"port": "5432",
+				"database": "isolation_demo",
+				"url": "jdbc:postgresql://postgres:5432/isolation_demo",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"closeIdleConnection": true,
+				"auth-model": "native",
+				"bootstrap": { "autocommit": true }
+			}
+		},
+		"isolation-mssql-a": {
 			"provider": "sqlserver",
 			"driver": "microsoft",
-			"name": "SQL Server (isolation_demo)",
+			"name": "SQL Server — Session A (isolation_demo)",
 			"save-password": false,
 			"show-system-objects": true,
 			"configuration": {
@@ -42,14 +51,28 @@
 				"configurationType": "MANUAL",
 				"type": "dev",
 				"closeIdleConnection": true,
-				"provider-properties": {
-					"@dbeaver-show-all-schemas@": "true",
-					"sslTrustServerCertificate": "true"
-				},
+				"provider-properties": { "sslTrustServerCertificate": "true" },
 				"auth-model": "sqlserver_database",
-				"bootstrap": {
-					"autocommit": true
-				}
+				"bootstrap": { "autocommit": true }
+			}
+		},
+		"isolation-mssql-b": {
+			"provider": "sqlserver",
+			"driver": "microsoft",
+			"name": "SQL Server — Session B (isolation_demo)",
+			"save-password": false,
+			"show-system-objects": true,
+			"configuration": {
+				"host": "mssql",
+				"port": "1433",
+				"database": "isolation_demo",
+				"url": "jdbc:sqlserver://;serverName=mssql;databaseName=isolation_demo",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"closeIdleConnection": true,
+				"provider-properties": { "sslTrustServerCertificate": "true" },
+				"auth-model": "sqlserver_database",
+				"bootstrap": { "autocommit": true }
 			}
 		}
 	}

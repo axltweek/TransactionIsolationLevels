@@ -88,15 +88,18 @@ Each scenario is a **folder** containing two scripts that run as two genuinely c
 
 Folders ending in `_demo` show the anomaly happening; the matching `_fix` folder shows a higher isolation level (or locking clause) preventing it.
 
+> **Critical: run the two scripts on two DIFFERENT connections.** Each database has a **Session A** and a **Session B** connection (e.g. `SQL Server — Session A` / `— Session B`). CloudBeaver shares one database session across all SQL tabs of the *same* connection — so two tabs on one connection run **serially, not concurrently**, and every demo silently fails (you'll just see the committed value, and the two scripts' run times add up instead of overlapping). Using the A and B connections guarantees two real, independent sessions.
+
 **To run a scenario:**
 
-1. In the **Resource Manager** panel, expand `Scripts/postgres/<folder>/` or `Scripts/mssql/<folder>/` and open `session_a.sql` in one SQL tab.
-2. Open `session_b.sql` from the same folder in a **second** tab.
-3. Run **all** of `session_a.sql` first (Execute Script), then immediately run all of `session_b.sql` in the other tab.
+1. In the **Resource Manager** panel, expand `Scripts/postgres/<folder>/` or `Scripts/mssql/<folder>/`.
+2. Open `session_a.sql` and set its tab's connection to **… — Session A**.
+3. Open `session_b.sql` and set its tab's connection to **… — Session B**.
+4. Run **all** of `session_a.sql` first (Execute Script), then immediately run all of `session_b.sql` in its tab.
 
 The `WAITFOR DELAY` (SQL Server) / `pg_sleep()` (PostgreSQL) calls interleave the two sessions on a timer, so you don't have to click with split-second precision — you have a few seconds to switch tabs. A run takes about 5–8 seconds.
 
-> **Why two files?** Two separate files mean two separate connections, which is the only way to get real concurrency. Running both blocks in a single tab would nest them into one transaction — which silently breaks every demo.
+> **Why two files + two connections?** Real concurrency needs two independent database sessions. Two files keep the sessions separate; two *connections* are what actually give you two sessions (two tabs on one connection share a session and serialize). Running both blocks in a single tab would instead nest them into one transaction — also broken.
 
 > **SQL Server RCSI demo** (`mssql/05_rcsi_demo`) toggles a database-level setting that drops other connections, so it has extra steps: run `00_enable_rcsi.sql` alone first, then `session_a.sql` / `session_b.sql`, then `99_disable_rcsi.sql` when done (so the other scenarios keep their default lock-based behavior). See `scenarios/README.md`.
 
