@@ -11,7 +11,7 @@ GO
 BEGIN TRANSACTION;
     UPDATE accounts SET balance = balance - 8000 WHERE owner = 'Alice';
     -- Alice's in-flight balance is now 2000.00 -- NOT committed.
-    WAITFOR DELAY '00:00:05';   -- hold the dirty value for Session A to read
+    WAITFOR DELAY '00:00:10';   -- hold the dirty value for Session A to read
 ROLLBACK;
 -- Alice is back to 10000.00. The transfer never happened, yet Session A
--- already saw the phantom 2000.00.
+-- already saw the uncommitted 2000.00.

@@ -5,11 +5,11 @@
 -- No shared locks; writers do not block readers. Session B's committed
 -- change stays invisible until this transaction ends.
 -- HOW TO RUN
---   1. Open this file in one CloudBeaver SQL tab.
---   2. Open the other session_*.sql from this folder in a SECOND tab.
---   3. Run Session A's whole script first (Execute Script), then
---      immediately run Session B's. The delays interleave them
---      automatically -- no precise timing needed (~5-8s total).
+--   1. Open this file on the "SQL Server -- Session A" connection.
+--   2. Open session_b.sql on the "SQL Server -- Session B" connection.
+--      IMPORTANT: two SEPARATE connections = two real sessions. Two tabs on
+--      the SAME connection share one session and the demo silently fails.
+--   3. Run all of Session A first, then run Session B.
 -- ============================================================
 
 USE isolation_demo;

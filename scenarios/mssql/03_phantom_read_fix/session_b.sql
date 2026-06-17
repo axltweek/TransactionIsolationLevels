@@ -5,7 +5,6 @@
 USE isolation_demo;
 GO
 
-WAITFOR DELAY '00:00:01';
 BEGIN TRANSACTION;
     INSERT INTO accounts (owner, balance) VALUES ('Dave', 9000.00);
     -- (Blocks: SERIALIZABLE holds a range lock over balance > 7000.

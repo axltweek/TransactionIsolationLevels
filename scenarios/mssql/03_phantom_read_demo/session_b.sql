@@ -5,7 +5,6 @@
 USE isolation_demo;
 GO
 
-WAITFOR DELAY '00:00:01';
 BEGIN TRANSACTION;
     INSERT INTO accounts (owner, balance) VALUES ('Dave', 9000.00);
 COMMIT;   -- new row commits immediately (no range lock to block it)

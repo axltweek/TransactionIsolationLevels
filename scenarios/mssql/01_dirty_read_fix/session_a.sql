@@ -5,18 +5,22 @@
 -- BLOCKS on Session B's exclusive lock until B finishes, then reads
 -- only committed data. No dirty read possible.
 -- HOW TO RUN
---   1. Open this file in one CloudBeaver SQL tab.
---   2. Open the other session_*.sql from this folder in a SECOND tab.
---   3. Run Session A's whole script first (Execute Script), then
---      immediately run Session B's. The delays interleave them
---      automatically -- no precise timing needed (~5-8s total).
+--   1. Open this file on the "SQL Server -- Session A" connection.
+--   2. Open session_b.sql on the "SQL Server -- Session B" connection.
+--      IMPORTANT: two SEPARATE connections = two real sessions. Two tabs on
+--      the SAME connection share one session and the demo silently fails.
+--   3. Run all of Session A first, then run Session B.
 -- ============================================================
 
 USE isolation_demo;
 GO
 
-WAITFOR DELAY '00:00:01';   -- let Session B take its write lock first
+-- Pin the level explicitly. The connection may still be in READ UNCOMMITTED
+-- from the demo (isolation level is session-scoped and sticks), which would
+-- silently turn this "fix" back into a dirty read.
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+
+WAITFOR DELAY '00:00:05';   -- let Session B grab its exclusive lock first
 
 SELECT owner, balance FROM accounts WHERE owner = 'Alice';
--- (Blocks until Session B rolls back ~5s)
--- -> 10000.00  committed value only. No dirty read.
+-- Blocks until Session B rolls back, then -> 10000.00 (committed only). No dirty read.
