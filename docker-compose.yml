@@ -16,6 +16,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      # Generous window: the very first boot runs initdb + the seed script
+      # before the server accepts connections; don't flag that as unhealthy.
+      start_period: 40s
 
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -54,7 +57,7 @@ services:
       bash -c "
         for i in 1 2 3 4 5; do
           echo \"Attempt $$i: running MSSQL init script...\";
-          /opt/mssql-tools18/bin/sqlcmd -S mssql -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -i /init/01_init.sql;
+          /opt/mssql-tools18/bin/sqlcmd -S mssql -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -i /init/01_init.sql;
           if [ $$? -eq 0 ]; then
             echo 'MSSQL initialized successfully.';
             exit 0;
@@ -67,31 +70,31 @@ services:
       "
     restart: "no"
 
-  cloudbeaver-init:
-    image: alpine
-    container_name: isolation_cb_init
-    volumes:
-      - ./scenarios:/scenarios:ro
-      - ./data/cloudbeaver:/workspace
-    command: >
-      sh -c "
-        mkdir -p /workspace/GlobalConfiguration/Scripts &&
-        rm -rf /workspace/GlobalConfiguration/Scripts/postgres /workspace/GlobalConfiguration/Scripts/mssql &&
-        cp -r /scenarios/postgres /scenarios/mssql /workspace/GlobalConfiguration/Scripts/ &&
-        echo 'CloudBeaver scripts initialized (folder structure preserved).'
-      "
-    restart: "no"
-
   cloudbeaver:
     image: dbeaver/cloudbeaver:latest
     container_name: isolation_cloudbeaver
     ports:
       - "${CB_PORT:-8978}:8978"
+    environment:
+      # Admin auto-created on first launch (fresh workspace). Values come from .env.
+      CB_SERVER_NAME: ${CB_SERVER_NAME:-CloudBeaver}
+      CB_ADMIN_NAME: ${CB_ADMIN_NAME}
+      CB_ADMIN_PASSWORD: ${CB_ADMIN_PASSWORD}
     volumes:
+      # Persistent workspace (internal H2 DB, encrypted credentials) — gitignored
       - ./data/cloudbeaver:/opt/cloudbeaver/workspace
+      # Pre-listed connections (no stored password — CloudBeaver prompts on connect)
+      - ./cloudbeaver/data-sources.json:/opt/cloudbeaver/workspace/GlobalConfiguration/.dbeaver/data-sources.json:ro
+      # Scenario scripts appear directly in the Resource Manager (replaces the old init container)
+      - ./scenarios/postgres:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/postgres:ro
+      - ./scenarios/mssql:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/mssql:ro
+    # CloudBeaver connects to the databases on demand, so it must NOT block on
+    # their health — otherwise a slow/failing DB leaves CloudBeaver stuck in
+    # "Created" and you can't even open the UI to debug. Just order it after the
+    # DB containers start.
     depends_on:
-      cloudbeaver-init:
-        condition: service_completed_successfully
       postgres:
-        condition: service_healthy
+        condition: service_started
+      mssql:
+        condition: service_started
 

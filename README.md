@@ -49,6 +49,9 @@ All credentials and ports live in `.env` (copied from `.env.example`). The defau
 |---|---|---|
 | `POSTGRES_PASSWORD` | `demo123` | PostgreSQL demo user password |
 | `MSSQL_SA_PASSWORD` | `Demo@123456` | SQL Server SA password |
+| `CB_SERVER_NAME` | `TransactionIsolationLevels` | CloudBeaver server name |
+| `CB_ADMIN_NAME` | `cbadmin` | CloudBeaver admin login (created on first launch) |
+| `CB_ADMIN_PASSWORD` | `CbAdmin123` | CloudBeaver admin password (min 8 chars, 1 digit, mixed case) |
 | `POSTGRES_PORT` | `5432` | Host port for PostgreSQL |
 | `MSSQL_PORT` | `1433` | Host port for SQL Server |
 | `CB_PORT` | `8978` | Host port for CloudBeaver |
@@ -59,22 +62,20 @@ Change ports in `.env` if they conflict with something already running on your m
 
 ## Connecting via CloudBeaver
 
-Open **http://localhost:8978** in your browser. On first launch CloudBeaver shows a one-time setup wizard — create any admin account you like. Once done, use `docker compose stop` / `start` to pause and resume; the workspace volume persists your connections. Only `docker compose down -v` wipes it.
+Open **http://localhost:8978** in your browser. The workspace comes **pre-provisioned**:
 
-**Add PostgreSQL connection:**
-- Driver: PostgreSQL
-- Host: `postgres`, Port: `5432` — use the service name, not `localhost`
-- Database: `isolation_demo`
-- User: `demo`, Password: `demo123`
+- **Admin account is already created** — log in with the credentials from your `.env` (`CB_ADMIN_NAME` / `CB_ADMIN_PASSWORD`, default `cbadmin` / `CbAdmin123`). CloudBeaver reads these env vars and creates the admin on first launch — no setup wizard. _Applies only to a fresh workspace — see the note below._
+- **Both connections are already listed** in the toolbar (`PostgreSQL (isolation_demo)` and `SQL Server (isolation_demo)`), defined in `cloudbeaver/data-sources.json`. You don't create them.
+- **Scenario scripts are already in the Resource Manager**, under `Scripts/postgres/` and `Scripts/mssql/`.
 
-**Add SQL Server connection:**
-- Driver: SQL Server
-- Host: `mssql`, Port: `1433` — use the service name, not `localhost`
-- User: `sa`, Password: `Demo@123456`
-- Database: `isolation_demo`
-- ☑ Trust server certificate
+The one thing that **cannot** be pre-shipped is the database password — CloudBeaver stores saved passwords encrypted per-workspace, so they aren't portable across a clone. The first time you open each connection, enter the password once (it then persists, because `save-password` is on):
 
-> **Tip — persist connections across restarts:** once you've added both connections, run `docker compose stop` instead of `docker compose down`. The `cb_workspace` volume is preserved, so your connections survive restarts. Only use `down -v` when you want a completely clean slate.
+- **PostgreSQL** — User `demo`, Password `demo123`
+- **SQL Server** — User `sa`, Password `Demo@123456`
+
+> **Note — pre-provisioning applies to a *fresh* workspace.** The admin (`CB_ADMIN_*` env vars) and connection definitions are loaded when CloudBeaver first initializes its internal database. If you already created an admin via the old wizard, wipe `data/cloudbeaver/` (or run a clean clone) for the env-var admin to take effect.
+
+> **Persisting across restarts:** use `docker compose stop` / `start` to pause and resume — the `data/cloudbeaver` workspace (including your entered passwords) is preserved. `docker compose down` keeps it too (it's a bind mount, not a named volume); only deleting `data/cloudbeaver/` resets it.
 
 ---
 
@@ -89,7 +90,7 @@ Folders ending in `_demo` show the anomaly happening; the matching `_fix` folder
 
 **To run a scenario:**
 
-1. Open `session_a.sql` in one CloudBeaver SQL tab (it loads from `scenarios/postgres/<folder>/` or `scenarios/mssql/<folder>/`).
+1. In the **Resource Manager** panel, expand `Scripts/postgres/<folder>/` or `Scripts/mssql/<folder>/` and open `session_a.sql` in one SQL tab.
 2. Open `session_b.sql` from the same folder in a **second** tab.
 3. Run **all** of `session_a.sql` first (Execute Script), then immediately run all of `session_b.sql` in the other tab.
 
@@ -163,6 +164,7 @@ Data is stored in `./data/` as bind mounts, not Docker named volumes, so `docker
 ## Notes
 
 - SQL Server uses `Demo@123456` as the SA password — meets the complexity requirement for the image.
-- The `mssql-init` container runs once and exits (`restart: no`). If it fails, check `docker compose logs mssql-init`. To re-run: `docker compose up mssql-init`.
+- The `mssql-init` container runs once and exits (`restart: no`). If it fails, check `docker compose logs mssql-init`. To re-run: `docker compose up mssql-init`. The init script (`init/mssql/01_init.sql`) is **idempotent** — tables are created only if missing and seed rows inserted only when empty, so re-running never duplicates data. (PostgreSQL's init runs only when `data/postgres` is empty, so schema changes there require wiping that folder.)
+- CloudBeaver scripts are bind-mounted straight into the Resource Manager (`scenarios/postgres`, `scenarios/mssql` → `…/Scripts/`), so there's no separate init container. The admin is created from the `CB_ADMIN_NAME` / `CB_ADMIN_PASSWORD` env vars (in `.env`), and the connection topology is mounted read-only from `cloudbeaver/data-sources.json`; if CloudBeaver ever logs a write error on that file, drop the `:ro` flag on its mount.
 - Snapshot Isolation's one-time `ALTER DATABASE … ALLOW_SNAPSHOT_ISOLATION ON` is included inline in its scenario (safe to re-run). RCSI's toggle drops connections, so it lives in separate `00_enable_rcsi.sql` / `99_disable_rcsi.sql` files — run them around the demo and turn RCSI back off afterward.
 - Tested on Docker Desktop for Windows and macOS. On Apple Silicon add `platform: linux/amd64` to the `mssql` and `mssql-init` services if the image fails to pull.
