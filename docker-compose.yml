@@ -83,6 +83,10 @@ services:
       CB_SERVER_NAME: ${CB_SERVER_NAME:-CloudBeaver}
       CB_ADMIN_NAME: ${CB_ADMIN_NAME}
       CB_ADMIN_PASSWORD: ${CB_ADMIN_PASSWORD}
+      # Turn OFF SQL-editor autosave: it writes the open script back to the
+      # bind-mounted file on a timer, which races with external edits and
+      # corrupts the curated scenario scripts (truncation / null bytes).
+      CLOUDBEAVER_SQL_EDITOR_AUTOSAVE: "false"
     volumes:
       # Persistent workspace (internal H2 DB, encrypted credentials) — gitignored
       - ./data/cloudbeaver:/opt/cloudbeaver/workspace
