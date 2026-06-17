@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16
     container_name: isolation_pg
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -23,6 +24,7 @@ services:
   mssql:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: isolation_mssql
+    restart: unless-stopped
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
@@ -38,10 +40,10 @@ services:
         /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "${MSSQL_SA_PASSWORD}" -C
         -Q "IF (SELECT state_desc FROM sys.databases WHERE name='model') = 'ONLINE' SELECT 1 ELSE RAISERROR('model not ready',16,1)"
         || exit 1
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 15
-      start_period: 20s
+      retries: 20
+      start_period: 15s
 
   mssql-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -73,6 +75,7 @@ services:
   cloudbeaver:
     image: dbeaver/cloudbeaver:latest
     container_name: isolation_cloudbeaver
+    restart: unless-stopped
     ports:
       - "${CB_PORT:-8978}:8978"
     environment:
@@ -85,9 +88,10 @@ services:
       - ./data/cloudbeaver:/opt/cloudbeaver/workspace
       # Pre-listed connections (no stored password — CloudBeaver prompts on connect)
       - ./cloudbeaver/data-sources.json:/opt/cloudbeaver/workspace/GlobalConfiguration/.dbeaver/data-sources.json:ro
-      # Scenario scripts appear directly in the Resource Manager (replaces the old init container)
-      - ./scenarios/postgres:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/postgres:ro
-      - ./scenarios/mssql:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/mssql:ro
+      # Scenario scripts appear directly in the Resource Manager (replaces the old init container).
+      # Writable, because CloudBeaver's SQL editor autosaves the open script (read-only errors out).
+      - ./scenarios/postgres:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/postgres
+      - ./scenarios/mssql:/opt/cloudbeaver/workspace/GlobalConfiguration/Scripts/mssql
     # CloudBeaver connects to the databases on demand, so it must NOT block on
     # their health — otherwise a slow/failing DB leaves CloudBeaver stuck in
     # "Created" and you can't even open the UI to debug. Just order it after the
