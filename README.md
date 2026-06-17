@@ -144,6 +144,8 @@ Each row is a folder holding `session_a.sql` + `session_b.sql`.
 | `mssql/04_snapshot_isolation_demo/` | SNAPSHOT gives a consistent transaction-start view; writers don't block readers |
 | `mssql/04_snapshot_update_conflict/` | Two SNAPSHOT writers on one row → the second aborts (Msg 3960) |
 | `mssql/05_rcsi_demo/` | RCSI: a reader is served the last committed version and never blocks on a writer |
+| `mssql/06_lost_update_demo/` · `_fix/` | One update silently overwrites another → prevented with `WITH (UPDLOCK)` (SQL Server's `FOR UPDATE`) |
+| `mssql/07_write_skew_demo/` · `_fix/` | Two non-conflicting writes break an invariant → SERIALIZABLE prevents it via a deadlock (Msg 1205), not an SSI abort |
 
 ---
 
