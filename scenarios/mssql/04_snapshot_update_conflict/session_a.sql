@@ -22,7 +22,7 @@ GO
 SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
 BEGIN TRANSACTION;
     UPDATE accounts SET balance = balance + 500 WHERE owner = 'Bob';  -- 5000 -> 5500
-    WAITFOR DELAY '00:00:5';   -- hold; Session B will try to update the same row
+    WAITFOR DELAY '00:00:05';   -- hold; Session B will try to update the same row
 COMMIT;   -- Session A wins
 WAITFOR DELAY '00:00:02';
 UPDATE accounts SET balance = 5000.00 WHERE owner = 'Bob';   -- self-reset
