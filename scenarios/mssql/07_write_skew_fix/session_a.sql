@@ -22,9 +22,8 @@ BEGIN TRANSACTION;
     WAITFOR DELAY '00:00:05';
     UPDATE on_call SET is_active = 0 WHERE doctor_name = 'Dr. Smith';
 COMMIT;
--- This session may instead be chosen as the deadlock victim (Msg 1205).
+-- Session B carries a LOW deadlock priority, so SQL Server always victimises B.
+-- This session commits, keeps one doctor on call, then restores the table below.
 
--- Restore state. Whichever session SURVIVES the deadlock runs this; the
--- victim's batch aborts before here, so having the reset in both sessions
--- guarantees the table is restored regardless of which one was killed.
-UPDATE on_call SET is_active = 1;
+SELECT doctor_name, is_active FROM on_call;
+UPDATE on_call SET is_active = 1;   -- restore (this surviving session always runs the reset)
