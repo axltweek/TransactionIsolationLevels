@@ -1,20 +1,19 @@
 -- ============================================================
 -- Dirty Read -- DEMO (PostgreSQL)   |   Session A = OBSERVER
 -- ============================================================
--- PostgreSQL does NOT support dirty reads. Even READ UNCOMMITTED is
--- treated as READ COMMITTED. This reader never sees Session B's
--- uncommitted value -- it always reads committed data.
+-- PostgreSQL does NOT support dirty reads: even READ UNCOMMITTED behaves as
+-- READ COMMITTED, so this reader never sees Session B's uncommitted value.
 -- HOW TO RUN
---   1. Open this file in one CloudBeaver SQL tab.
---   2. Open the other session_*.sql from this folder in a SECOND tab.
---   3. Run Session A's whole script first (Execute Script), then
---      immediately run Session B's. The delays interleave them
---      automatically -- no precise timing needed (~5-8s total).
+--   1. Open this file on the "PostgreSQL -- Session A" connection.
+--   2. Open session_b.sql on the "PostgreSQL -- Session B" connection.
+--      IMPORTANT: two SEPARATE connections = two real sessions. Two tabs on
+--      the SAME connection share one session and the demo silently fails.
+--   3. Run all of Session A first, then run Session B.
 -- ============================================================
 
 BEGIN;
-SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;   -- PostgreSQL treats this as READ COMMITTED
-SELECT pg_sleep(3);   -- let Session B start its uncommitted UPDATE
+SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;   -- treated as READ COMMITTED
+SELECT pg_sleep(5);
 SELECT owner, balance FROM accounts WHERE owner = 'Alice';
--- -> 10000.00  (committed value). A dirty-read-capable DB would show 2000.00.
+-- -> 10000.00 (committed). A dirty-read-capable DB would show 2000.00.
 COMMIT;

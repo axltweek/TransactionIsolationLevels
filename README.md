@@ -131,7 +131,9 @@ Each row is a folder holding `session_a.sql` + `session_b.sql`.
 | `postgres/01_dirty_read_demo/` | PostgreSQL refuses dirty reads even at READ UNCOMMITTED — observer reads only committed data |
 | `postgres/02_nonrepeatable_read_demo/` · `_fix/` | A value changes between two reads (READ COMMITTED) → prevented at REPEATABLE READ |
 | `postgres/03_phantom_read_demo/` · `_fix/` | A new row appears in a re-run query (READ COMMITTED) → prevented at REPEATABLE READ (PG exceeds the standard) |
-| `postgres/04_lost_update_demo/` · `_fix/` | One update silently overwrites another → prevented with `SELECT … FOR UPDATE` |
+| `postgres/04_lost_update_demo/` | One update silently overwrites another (read-modify-write race) |
+| `postgres/04_lost_update_fix_for_update/` | Pessimistic fix: `SELECT … FOR UPDATE` locks the row; the loser waits, then re-reads |
+| `postgres/04_lost_update_fix_repeatable_read/` | Optimistic fix: REPEATABLE READ aborts the loser with a serialization error (40001) — no locking clause |
 | `postgres/05_write_skew_demo/` · `_fix/` | Two non-conflicting writes break an invariant (REPEATABLE READ) → SERIALIZABLE/SSI aborts one |
 
 ### MS SQL Server

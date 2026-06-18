@@ -2,15 +2,21 @@
 -- Write Skew -- FIX (PostgreSQL)   |   Session B = CREATOR
 -- ============================================================
 
-SELECT pg_sleep(1);
+ROLLBACK;   -- clear any aborted/leftover transaction from a previous run (harmless if none)
 BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-SELECT COUNT(*) FROM on_call WHERE shift_date = CURRENT_DATE AND is_active = TRUE;
--- -> 2
+
+SELECT COUNT(*) FROM on_call WHERE is_active = TRUE;   -- -> 2, also sees the invariant holding
 SELECT pg_sleep(5);
-UPDATE on_call SET is_active = FALSE WHERE doctor_name = 'Dr. Jones' AND shift_date = CURRENT_DATE;
-COMMIT;
--- One of the two SERIALIZABLE transactions fails (usually this one):
---   ERROR: could not serialize access due to read/write dependencies among transactions
--- SSI detected the cycle and aborted it. The app's job is to retry.
+
+DO $$
+BEGIN
+    UPDATE on_call SET is_active = FALSE WHERE doctor_name = 'Dr. Jones';
+EXCEPTION WHEN serialization_failure THEN
+    RAISE NOTICE 'Caught 40001 (write skew prevented) -- a real app would RETRY here.';
+END $$;
+
+COMMIT;   -- reachable: the error (if this session was the victim) was caught
+
+SELECT doctor_name, is_active FROM on_call ORDER BY id; -- expected result: Dr. Smith is innactive
 SELECT pg_sleep(1);
-UPDATE on_call SET is_active = TRUE WHERE shift_date = CURRENT_DATE;   -- self-reset
+UPDATE on_call SET is_active = TRUE;   -- self-reset

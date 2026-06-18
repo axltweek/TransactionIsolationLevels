@@ -19,5 +19,7 @@ SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 BEGIN TRANSACTION;
     SELECT balance FROM accounts WHERE owner = 'Alice';   -- -> 10000.00 (then compute + 500)
     WAITFOR DELAY '00:00:05';
+    -- 10000 = the value the SELECT returned to the app (a bound parameter in real code).
+    -- The app computes 10000 + 500 in memory and writes that absolute total back.
     UPDATE accounts SET balance = 10000 + 500 WHERE owner = 'Alice';   -- writes 10500
 COMMIT;
