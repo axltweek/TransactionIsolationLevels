@@ -2,8 +2,6 @@
 
 A Docker-based playground for exploring transaction isolation levels in **PostgreSQL 16** and **MS SQL Server 2022** — side by side, with runnable scenarios for every classic concurrency anomaly.
 
-Companion to the [Transaction Isolation Levels](https://axltweek.netlify.app/blog/transaction-isolation-levels) blog post.
-
 ---
 
 ## What's Inside
