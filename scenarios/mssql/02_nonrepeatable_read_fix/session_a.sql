@@ -8,9 +8,7 @@
 --   2. Open session_b.sql on the "SQL Server -- Session B" connection.
 --      IMPORTANT: two SEPARATE connections = two real sessions. Two tabs on
 --      the SAME connection share one session and the demo silently fails.
---   3. Run Session A's whole script first (Execute Script), then
---      immediately run Session B's. The delays interleave them
---      automatically -- no precise timing needed (~10-12s total).
+--   3. Run all of Session A first, then run Session B.
 -- ============================================================
 
 USE isolation_demo;

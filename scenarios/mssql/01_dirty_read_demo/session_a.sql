@@ -9,9 +9,7 @@
 --   2. Open session_b.sql on the "SQL Server -- Session B" connection.
 --      IMPORTANT: two SEPARATE connections = two real sessions. Two tabs on
 --      the SAME connection share one session and the demo silently fails.
---   3. Run Session A's whole script first (Execute Script), then
---      immediately run Session B's. The delays interleave them
---      automatically -- no precise timing needed (~5-8s total).
+--   3. Run all of Session A first, then run Session B.
 -- ============================================================
 
 USE isolation_demo;
@@ -21,4 +19,5 @@ SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;   -- session-level dirty reads
 
 WAITFOR DELAY '00:00:05';   -- give Session B time to start its uncommitted UPDATE
 SELECT owner, balance FROM accounts WHERE owner = 'Alice';
--- -> 2000.00  <-- Session B's UNCOMMITTED 
+-- -> 2000.00  <-- Session B's UNCOMMITTED value: it gets rolled back and never
+--             truly existed. That is a dirty read.

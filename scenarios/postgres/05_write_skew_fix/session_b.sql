@@ -17,6 +17,6 @@ END $$;
 
 COMMIT;   -- reachable: the error (if this session was the victim) was caught
 
-SELECT doctor_name, is_active FROM on_call ORDER BY id; -- expected result: Dr. Smith is innactive
+SELECT doctor_name, is_active FROM on_call ORDER BY id; -- expected result: Dr. Smith is inactive
 SELECT pg_sleep(1);
 UPDATE on_call SET is_active = TRUE;   -- self-reset
